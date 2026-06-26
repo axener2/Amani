@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1A312C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Amani Patient App</title>
+  <style>
+    html, body, #root { margin: 0; width: 100%; min-height: 100%; background: #0E1A17; }
+    body { overflow: hidden; }
+    @supports not (height: 100dvh) { #root { height: 100vh; } }
+    button, input { font: inherit; }
+    @media (max-width: 480px) {
+      body { background: #F4F6F4; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.468.0?external=react"
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/@babel/standalone@7.25.7/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react" data-type="module">
+import React, { useState, useRef, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Bell, ChevronRight, ChevronLeft, Calendar, FileText, MessageCircle,
+  User, Home, Pill, Activity, MapPin, Phone, Video, Plus, ArrowLeft,
+  CheckCircle, Clock, AlertCircle, Send, Heart, Droplet, Thermometer,
+  Wind, Search, X, Star, Shield, Users, BookOpen, CreditCard,
+  Download, ChevronDown, Zap
+} from "lucide-react";
+
+/* ─── TOKENS ─── */
+const T = {
+  forest:     "#1A312C",
+  forestMid:  "#254840",
+  jade:       "#0F8A6B",
+  jadeBright: "#13B389",
+  jadeTint:   "#E3F3EE",
+  jadeTint2:  "#C8E9DF",
+  amber:      "#F2A92E",
+  amberTint:  "#FEF3DC",
+  canvas:     "#F4F6F4",
+  surface:    "#FFFFFF",
+  ink:        "#131E1A",
+  inkSoft:    "#2E3D38",
+  muted:      "#6B7A73",
+  faint:      "#9AA69F",
+  line:       "#E6EAE7",
+  lineSoft:   "#EFF2EF",
+  red:        "#D44B3E",
+  redTint:    "#FBE9E7",
+  blue:       "#3768B0",
+  blueTint:   "#E5EDF8",
+  FONT_D:     "'Fraunces', Georgia, serif",
+  FONT_UI:    "'Plus Jakarta Sans', system-ui, sans-serif",
+  FONT_MONO:  "'IBM Plex Mono', monospace",
+};
+
+/* ─── SAMPLE DATA ─── */
+const PATIENT = {
+  name: "Priya Menon", first: "Priya",
+  uhid: "AM-204918", blood: "B+",
+  dob: "14 Apr 1986", age: 38,
+  phone: "+91 94470 28103",
+  insurance: "Star Health · Gold", policyNo: "SH-10039482",
+  address: "Kottayam, Kerala",
+  emergency: { name: "Rahul Menon", rel: "Spouse", phone: "+91 98471 33021" },
+};
+
+const APPOINTMENTS = [
+  { id: 1, spec: "Cardiology", doctor: "Dr. Cyril Thomas", date: "Sat 28 Jun", time: "10:30 AM", loc: "OPD Block A · Room 204", type: "in-person", status: "confirmed", token: "T-014", initials: "CT", color: T.red },
+  { id: 2, spec: "General Medicine", doctor: "Dr. Sujin Varghese", date: "Wed 2 Jul", time: "09:00 AM", loc: "OPD Block B · Room 108", type: "video", status: "confirmed", token: "T-007", initials: "SV", color: T.jade },
+];
+const PAST_APPTS = [
+  { id: 3, spec: "Cardiology", doctor: "Dr. Cyril Thomas", date: "14 Jun", time: "11:00 AM", type: "in-person", status: "done", initials: "CT", color: T.red },
+  { id: 4, spec: "Pulmonology", doctor: "Dr. Anandhi R.", date: "02 May", time: "10:30 AM", type: "in-person", status: "done", initials: "AR", color: T.blue },
+];
+const SPECIALTIES = [
+  { name: "Cardiology", icon: Heart, color: T.red },
+  { name: "General Medicine", icon: Activity, color: T.jade },
+  { name: "Orthopaedics", icon: Zap, color: T.amber },
+  { name: "Neurology", icon: Zap, color: T.blue },
+  { name: "Pulmonology", icon: Wind, color: T.blue },
+  { name: "Oncology", icon: Shield, color: T.inkSoft },
+  { name: "Obstetrics", icon: Heart, color: "#C05080" },
+  { name: "Nephrology", icon: Droplet, color: T.jade },
+];
+const DOCTORS = {
+  Cardiology: [
+    { name: "Dr. Cyril Thomas", exp: "18 yrs", rating: 4.9, slots: ["09:00","09:30","10:30","11:00"], initials: "CT", color: T.red },
+    { name: "Dr. Leena Krishnan", exp: "12 yrs", rating: 4.8, slots: ["10:00","11:30","14:00"], initials: "LK", color: "#C05080" },
+  ],
+  "General Medicine": [
+    { name: "Dr. Sujin Varghese", exp: "14 yrs", rating: 4.9, slots: ["09:00","09:30","10:00","11:00"], initials: "SV", color: T.jade },
+    { name: "Dr. Rahul Nair", exp: "9 yrs", rating: 4.7, slots: ["10:30","11:30","14:30"], initials: "RN", color: T.blue },
+  ],
+  Orthopaedics: [
+    { name: "Dr. Shibin K.", exp: "16 yrs", rating: 4.9, slots: ["08:30","09:00","11:00"], initials: "SK", color: T.amber },
+  ],
+};
+
+const REPORTS = [
+  { id: 1, name: "CBC with Differential", lab: "Haematology", date: "24 Jun", status: "ready", flag: false },
+  { id: 2, name: "2D Echocardiogram", lab: "Cardiology", date: "24 Jun", status: "ready", flag: true },
+  { id: 3, name: "HbA1c + Lipid Profile", lab: "Biochemistry", date: "24 Jun", status: "ready", flag: false },
+  { id: 4, name: "Chest X-Ray (PA view)", lab: "Radiology", date: "20 Jun", status: "ready", flag: false },
+];
+const RX = [
+  { name: "Metoprolol Succinate XL", dose: "50 mg", freq: "Once daily · morning", qty: "30 tabs", refill: "28 Jul", color: T.red, by: "Dr. Cyril Thomas" },
+  { name: "Pantoprazole", dose: "40 mg", freq: "Once daily · before breakfast", qty: "30 tabs", refill: "14 Jul", color: T.jade, by: "Dr. Sujin Varghese" },
+  { name: "Atorvastatin", dose: "20 mg", freq: "Once daily · bedtime", qty: "30 tabs", refill: "28 Jul", color: T.blue, by: "Dr. Cyril Thomas" },
+];
+const VITALS = [
+  { label: "Blood Pressure", value: "118/76", unit: "mmHg", icon: Activity, color: T.jade, note: "Normal", trend: "stable" },
+  { label: "Blood Glucose", value: "98", unit: "mg/dL", icon: Droplet, color: T.amber, note: "Fasting, normal", trend: "up" },
+  { label: "Resting HR", value: "72", unit: "bpm", icon: Heart, color: T.red, note: "Normal", trend: "stable" },
+  { label: "SpO₂", value: "98", unit: "%", icon: Wind, color: T.blue, note: "Normal", trend: "stable" },
+  { label: "Temperature", value: "36.8", unit: "°C", icon: Thermometer, color: T.inkSoft, note: "Afebrile", trend: "stable" },
+  { label: "Weight", value: "62", unit: "kg", icon: User, color: T.muted, note: "BMI 23.1", trend: "stable" },
+];
+const MESSAGES = [
+  { from: "dr", text: "Hi Priya, how are you feeling after yesterday's echo? Any chest discomfort or shortness of breath?", time: "10:12 AM" },
+  { from: "me", text: "Dr. Thomas, feeling much better today. No chest pain. Slight fatigue when I climb stairs.", time: "10:28 AM" },
+  { from: "dr", text: "That's reassuring. The echo shows mild LVH — nothing alarming at this stage. Please continue the Metoprolol and avoid strenuous activity for now.", time: "10:31 AM" },
+  { from: "me", text: "Understood. Should I come in for a follow-up before our 28th appointment?", time: "10:34 AM" },
+  { from: "dr", text: "No, the 28th is fine. Do your morning BP readings at home and bring the log. If you experience chest tightness or palpitations, call us immediately.", time: "10:36 AM" },
+  { from: "me", text: "Will do. Thank you, Doctor.", time: "10:39 AM" },
+];
+const ACTIVITY = [
+  { icon: FileText, color: T.jade, text: "Your echo report is ready to view", time: "2 hrs ago" },
+  { icon: Pill, color: T.amber, text: "Metoprolol prescription renewed", time: "Yesterday" },
+  { icon: CreditCard, color: T.blue, text: "Bill ₹4,200 paid · receipt available", time: "2 days ago" },
+];
+
+/* ─── SHARED COMPONENTS ─── */
+const gs = () => `
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400;1,9..144,500;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+  * { box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  ::-webkit-scrollbar { display:none; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
+  @keyframes scaleIn { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:none} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .fu { animation: fadeUp .38s cubic-bezier(.2,.7,.3,1) both; }
+  .fu1 { animation-delay:.06s }
+  .fu2 { animation-delay:.12s }
+  .fu3 { animation-delay:.18s }
+  .fu4 { animation-delay:.24s }
+  .fu5 { animation-delay:.30s }
+  .si { animation: scaleIn .32s cubic-bezier(.2,.7,.3,1) both; }
+  .tap { cursor:pointer; transition: opacity .12s ease; user-select:none; }
+  .tap:active { opacity:.7; }
+  button.tap { border:none; background:none; padding:0; cursor:pointer; }
+  @media (prefers-reduced-motion:reduce) { .fu,.si,.tap { animation:none; transition:none; } }
+`;
+
+const Avatar = ({ initials, color, size = 38 }) => (
+  <div style={{ width: size, height: size, borderRadius: size * 0.28, background: color + "22",
+    display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+    <span style={{ fontFamily: T.FONT_UI, fontSize: size * 0.36, fontWeight: 700, color }}>{initials}</span>
+  </div>
+);
+
+const Tag = ({ children, color, tint, size = 11 }) => (
+  <span style={{ fontSize: size, fontWeight: 600, color, background: tint, padding: "3px 9px", borderRadius: 20, fontFamily: T.FONT_UI, whiteSpace: "nowrap" }}>{children}</span>
+);
+
+const Pill2 = ({ children, active, onPress }) => (
+  <button className="tap" onClick={onPress} style={{
+    padding: "8px 18px", borderRadius: 20, fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 600,
+    background: active ? T.jade : "transparent", color: active ? "#fff" : T.muted,
+    border: `1.5px solid ${active ? T.jade : T.line}`, cursor: "pointer",
+  }}>{children}</button>
+);
+
+const Section = ({ title, children, extra }) => (
+  <div style={{ marginBottom: 22 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, padding: "0 20px" }}>
+      <span style={{ fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 700, color: T.ink, letterSpacing: ".02em" }}>{title}</span>
+      {extra}
+    </div>
+    {children}
+  </div>
+);
+
+const Card = ({ children, style, className = "" }) => (
+  <div className={className} style={{ background: T.surface, borderRadius: 18, border: `1px solid ${T.line}`, ...style }}>{children}</div>
+);
+
+/* ─── PHONE CHROME ─── */
+const StatusBar = ({ light }) => (
+  <div aria-hidden="true" style={{ height: 18, flexShrink: 0 }} />
+);
+
+/* ─── SCREEN: HOME ─── */
+const HomeScreen = ({ setTab, setSubView }) => (
+  <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+    <div style={{ background: T.forest, flexShrink: 0 }}>
+      <StatusBar light />
+      <div style={{ padding: "0 22px 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 9, background: T.jade, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Heart size={16} color="#fff" strokeWidth={2.4} />
+          </div>
+          <span style={{ fontFamily: T.FONT_D, fontSize: 18, fontWeight: 600, color: "#fff" }}>Amani</span>
+        </div>
+        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <button className="tap" style={{ position: "relative" }}>
+            <Bell size={21} color="rgba(255,255,255,.8)" />
+            <span style={{ position: "absolute", top: 0, right: 0, width: 7, height: 7, borderRadius: "50%", background: T.amber, border: `1.5px solid ${T.forest}` }} />
+          </button>
+          <div className="tap" style={{ width: 32, height: 32, borderRadius: "50%", background: T.amber + "33", border: `1.5px solid ${T.amber}66`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ fontFamily: T.FONT_UI, fontSize: 11, fontWeight: 700, color: T.amber }}>PM</span>
+          </div>
+        </div>
+      </div>
+      <div style={{ padding: "18px 22px 0" }}>
+        <p style={{ margin: 0, fontFamily: T.FONT_D, fontStyle: "italic", fontSize: 30, fontWeight: 500, color: "#fff", lineHeight: 1.15 }}>
+          Good morning,<br />{PATIENT.first}.
+        </p>
+        <p style={{ margin: "6px 0 0", fontFamily: T.FONT_UI, fontSize: 13, color: "rgba(255,255,255,.5)" }}>Friday, 27 June · Kottayam</p>
+      </div>
+
+      {/* Health Passport Card — the signature */}
+      <div className="fu" style={{ margin: "20px 18px 0 18px", background: `linear-gradient(140deg, #0D2822 0%, #183528 50%, #0E2720 100%)`, borderRadius: 22, padding: "20px 22px", border: "1px solid rgba(255,255,255,.08)", boxShadow: "0 20px 60px rgba(0,0,0,.35)", position: "relative", overflow: "hidden", marginBottom: -1 }}>
+        <div style={{ position: "absolute", top: -30, right: -30, width: 130, height: 130, borderRadius: "50%", background: T.jade + "18" }} />
+        <div style={{ position: "absolute", bottom: -20, right: 40, width: 80, height: 80, borderRadius: "50%", background: T.amber + "12" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 18 }}>
+          <div>
+            <div style={{ fontSize: 10, letterSpacing: ".18em", textTransform: "uppercase", color: "rgba(255,255,255,.38)", fontWeight: 600, fontFamily: T.FONT_UI, marginBottom: 5 }}>Health Passport</div>
+            <div style={{ fontFamily: T.FONT_D, fontSize: 22, fontWeight: 600, color: "#fff" }}>{PATIENT.name}</div>
+            <div style={{ fontFamily: T.FONT_MONO, fontSize: 11, color: "rgba(255,255,255,.4)", marginTop: 3 }}>{PATIENT.uhid}</div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontSize: 9, letterSpacing: ".14em", color: "rgba(255,255,255,.35)", fontFamily: T.FONT_UI, marginBottom: 4 }}>BLOOD</div>
+            <div style={{ fontFamily: T.FONT_D, fontSize: 26, fontWeight: 600, color: T.amber }}>{PATIENT.blood}</div>
+          </div>
+        </div>
+        <div style={{ height: 1, background: "rgba(255,255,255,.08)", margin: "0 0 16px" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,.35)", fontFamily: T.FONT_UI, letterSpacing: ".08em", marginBottom: 4 }}>NEXT APPOINTMENT</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", fontFamily: T.FONT_UI }}>Cardiology · Dr. Cyril Thomas</div>
+            <div style={{ fontSize: 12, color: T.jadeBright, fontFamily: T.FONT_UI, marginTop: 3 }}>Sat 28 Jun · 10:30 AM · OPD A-204</div>
+          </div>
+          <button className="tap" onClick={() => setTab("appt")} style={{ width: 36, height: 36, borderRadius: "50%", background: T.jade + "30", border: `1px solid ${T.jade}60`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <ChevronRight size={18} color={T.jadeBright} />
+          </button>
+        </div>
+      </div>
+    </div>
+
+    {/* Scrollable white content */}
+    <div style={{ flex: 1, overflowY: "auto", background: T.canvas, paddingTop: 22 }}>
+
+      {/* Quick Actions */}
+      <Section title="Quick actions">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, padding: "0 18px" }}>
+          {[
+            { label: "Book visit", icon: Calendar, color: T.jade, tint: T.jadeTint, tab: "appt" },
+            { label: "My reports", icon: FileText, color: T.blue, tint: T.blueTint, tab: "health" },
+            { label: "Medicines", icon: Pill, color: T.amber, tint: T.amberTint, tab: "health" },
+            { label: "Message Dr", icon: MessageCircle, color: T.red, tint: T.redTint, tab: "msgs" },
+          ].map((a, i) => {
+            const Icon = a.icon;
+            return (
+              <button key={i} className="tap fu" onClick={() => setTab(a.tab)} style={{ animationDelay: `${i * 0.06}s`, display: "flex", flexDirection: "column", alignItems: "center", gap: 8, background: T.surface, borderRadius: 16, padding: "16px 8px", border: `1px solid ${T.line}`, cursor: "pointer" }}>
+                <div style={{ width: 42, height: 42, borderRadius: 13, background: a.tint, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Icon size={20} color={a.color} strokeWidth={2} />
+                </div>
+                <span style={{ fontSize: 11, fontWeight: 600, color: T.inkSoft, fontFamily: T.FONT_UI, lineHeight: 1.2, textAlign: "center" }}>{a.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      {/* Upcoming appointment */}
+      <Section title="Upcoming" extra={<button className="tap" onClick={() => setTab("appt")} style={{ fontSize: 12, fontWeight: 600, color: T.jade, fontFamily: T.FONT_UI }}>See all</button>}>
+        <div style={{ padding: "0 18px" }}>
+          <Card className="fu fu2 tap" style={{ padding: 18 }} onClick={() => setTab("appt")}>
+            <div style={{ display: "flex", gap: 13, alignItems: "flex-start" }}>
+              <Avatar initials="CT" color={T.red} size={46} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: T.ink, fontFamily: T.FONT_UI }}>Dr. Cyril Thomas</span>
+                  <Tag color={T.jade} tint={T.jadeTint}>Confirmed</Tag>
+                </div>
+                <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 10 }}>Cardiology · In-person</div>
+                <div style={{ display: "flex", gap: 14 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: T.inkSoft }}>
+                    <Calendar size={13} color={T.jade} />Sat 28 Jun · 10:30 AM
+                  </span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: T.inkSoft }}>
+                    <MapPin size={13} color={T.jade} />OPD A-204
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${T.lineSoft}` }}>
+              <button className="tap" style={{ flex: 1, padding: "10px", borderRadius: 12, background: T.jadeTint, border: `1px solid ${T.jadeTint2}`, fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 600, color: T.jade, cursor: "pointer" }}>Get directions</button>
+              <button className="tap" style={{ flex: 1, padding: "10px", borderRadius: 12, background: T.jade, fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 600, color: "#fff", cursor: "pointer", border: "none" }}>View details</button>
+            </div>
+          </Card>
+        </div>
+      </Section>
+
+      {/* Recent activity */}
+      <Section title="Recent activity">
+        <Card style={{ margin: "0 18px" }}>
+          {ACTIVITY.map((a, i) => {
+            const Icon = a.icon;
+            return (
+              <div key={i} className="tap" style={{ display: "flex", gap: 13, alignItems: "center", padding: "14px 16px", borderTop: i > 0 ? `1px solid ${T.lineSoft}` : "none" }}>
+                <div style={{ width: 38, height: 38, borderRadius: 11, background: a.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Icon size={18} color={a.color} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: T.ink }}>{a.text}</div>
+                </div>
+                <span style={{ fontSize: 11, color: T.faint, flexShrink: 0, fontFamily: T.FONT_UI }}>{a.time}</span>
+              </div>
+            );
+          })}
+        </Card>
+      </Section>
+      <div style={{ height: 20 }} />
+    </div>
+  </div>
+);
+
+/* ─── SCREEN: APPOINTMENTS ─── */
+const AppointmentsScreen = () => {
+  const [tab, setTab] = useState("upcoming");
+  const [booking, setBooking] = useState(false);
+  const [step, setStep] = useState(0); // 0=spec, 1=doctor, 2=slot
+  const [selSpec, setSelSpec] = useState(null);
+  const [selDoc, setSelDoc] = useState(null);
+  const [selSlot, setSelSlot] = useState(null);
+  const [booked, setBooked] = useState(false);
+
+  if (booked) return (
+    <div style={{ height: "100%", background: T.canvas, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: 32 }}>
+      <div className="si" style={{ width: 80, height: 80, borderRadius: "50%", background: T.jadeTint, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <CheckCircle size={42} color={T.jade} strokeWidth={1.8} />
+      </div>
+      <div className="fu" style={{ textAlign: "center" }}>
+        <div style={{ fontFamily: T.FONT_D, fontStyle: "italic", fontSize: 26, color: T.ink, marginBottom: 8 }}>Appointment booked</div>
+        <div style={{ fontSize: 14, color: T.muted, lineHeight: 1.6 }}>
+          {selDoc?.name} · {selSpec}<br />{selSlot} · Amani Flagship, Kochi
+        </div>
+      </div>
+      <button className="tap" onClick={() => { setBooking(false); setBooked(false); setStep(0); setSelSpec(null); setSelDoc(null); setSelSlot(null); }}
+        style={{ background: T.jade, color: "#fff", padding: "14px 40px", borderRadius: 16, fontFamily: T.FONT_UI, fontSize: 15, fontWeight: 700, border: "none", cursor: "pointer", marginTop: 10 }}>
+        Back to Appointments
+      </button>
+    </div>
+  );
+
+  if (booking) return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: T.canvas }}>
+      <StatusBar />
+      <div style={{ background: T.surface, padding: "12px 20px 16px", borderBottom: `1px solid ${T.line}`, display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+        <button className="tap" onClick={() => step === 0 ? setBooking(false) : setStep(s => s - 1)}>
+          <ArrowLeft size={22} color={T.ink} />
+        </button>
+        <div>
+          <div style={{ fontFamily: T.FONT_UI, fontSize: 16, fontWeight: 700, color: T.ink }}>{step === 0 ? "Choose specialty" : step === 1 ? "Choose doctor" : "Pick a slot"}</div>
+          <div style={{ fontSize: 12, color: T.faint }}>{step === 0 ? "Step 1 of 3" : step === 1 ? "Step 2 of 3" : "Step 3 of 3"}</div>
+        </div>
+        <div style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+          {[0, 1, 2].map(i => <div key={i} style={{ width: i === step ? 18 : 6, height: 6, borderRadius: 6, background: i <= step ? T.jade : T.line, transition: "all .2s" }} />)}
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "18px 18px" }}>
+        {step === 0 && (
+          <div className="fu" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            {SPECIALTIES.map((s, i) => {
+              const Icon = s.icon;
+              return (
+                <button key={i} className="tap" onClick={() => { setSelSpec(s.name); setStep(1); }}
+                  style={{ background: T.surface, border: `1.5px solid ${selSpec === s.name ? T.jade : T.line}`, borderRadius: 16, padding: "18px 14px", display: "flex", flexDirection: "column", gap: 10, cursor: "pointer", textAlign: "left" }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: s.color + "18", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Icon size={20} color={s.color} />
+                  </div>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: T.ink, fontFamily: T.FONT_UI }}>{s.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {step === 1 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {(DOCTORS[selSpec] || DOCTORS["General Medicine"]).map((d, i) => (
+              <button key={i} className="tap" onClick={() => { setSelDoc(d); setStep(2); }}
+                style={{ background: T.surface, border: `1.5px solid ${selDoc?.name === d.name ? T.jade : T.line}`, borderRadius: 18, padding: "16px", cursor: "pointer", textAlign: "left" }}>
+                <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 14 }}>
+                  <Avatar initials={d.initials} color={d.color} size={50} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: T.ink }}>{d.name}</div>
+                    <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{selSpec} · {d.exp} experience</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 5 }}>
+                      <Star size={12} fill={T.amber} color={T.amber} /><span style={{ fontSize: 12, fontWeight: 600, color: T.ink }}>{d.rating}</span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ borderTop: `1px solid ${T.lineSoft}`, paddingTop: 12 }}>
+                  <div style={{ fontSize: 11, color: T.faint, marginBottom: 8 }}>Available slots today</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {d.slots.map((sl, j) => (
+                      <span key={j} style={{ padding: "6px 12px", borderRadius: 10, background: T.canvas, border: `1px solid ${T.line}`, fontSize: 12, fontFamily: T.FONT_MONO, fontWeight: 500, color: T.inkSoft }}>{sl}</span>
+                    ))}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+        {step === 2 && selDoc && (
+          <div>
+            <Card style={{ padding: 16, marginBottom: 18, display: "flex", gap: 12, alignItems: "center" }}>
+              <Avatar initials={selDoc.initials} color={selDoc.color} size={44} />
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: T.ink }}>{selDoc.name}</div>
+                <div style={{ fontSize: 12, color: T.muted }}>{selSpec}</div>
+              </div>
+            </Card>
+            <div style={{ fontSize: 13, fontWeight: 700, color: T.ink, marginBottom: 12 }}>Sat, 28 June</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 22 }}>
+              {selDoc.slots.map((sl, i) => (
+                <button key={i} className="tap" onClick={() => setSelSlot(sl)}
+                  style={{ padding: "12px 8px", borderRadius: 14, background: selSlot === sl ? T.jade : T.surface, border: `1.5px solid ${selSlot === sl ? T.jade : T.line}`, fontFamily: T.FONT_MONO, fontSize: 14, fontWeight: 600, color: selSlot === sl ? "#fff" : T.inkSoft, cursor: "pointer" }}>{sl}</button>
+              ))}
+            </div>
+            {selSlot && (
+              <button className="tap fu" onClick={() => setBooked(true)}
+                style={{ width: "100%", padding: "16px", background: T.jade, color: "#fff", borderRadius: 16, fontFamily: T.FONT_UI, fontSize: 15, fontWeight: 700, border: "none", cursor: "pointer" }}>
+                Confirm appointment · {selSlot}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: T.canvas }}>
+      <StatusBar />
+      <div style={{ background: T.surface, padding: "4px 20px 16px", flexShrink: 0 }}>
+        <div style={{ fontFamily: T.FONT_D, fontStyle: "italic", fontSize: 24, color: T.ink, marginBottom: 14 }}>Appointments</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Pill2 active={tab === "upcoming"} onPress={() => setTab("upcoming")}>Upcoming</Pill2>
+          <Pill2 active={tab === "past"} onPress={() => setTab("past")}>Past</Pill2>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "18px 18px" }}>
+        {tab === "upcoming" && (
+          <>
+            <button className="tap fu" onClick={() => setBooking(true)}
+              style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: T.jade, color: "#fff", borderRadius: 16, padding: "14px", fontFamily: T.FONT_UI, fontSize: 14, fontWeight: 700, border: "none", cursor: "pointer", marginBottom: 18 }}>
+              <Plus size={18} />Book new appointment
+            </button>
+            {APPOINTMENTS.map((a, i) => (
+              <Card key={i} className="fu tap" style={{ padding: 18, marginBottom: 12 }}>
+                <div style={{ display: "flex", gap: 13, alignItems: "flex-start" }}>
+                  <Avatar initials={a.initials} color={a.color} size={48} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ fontSize: 15, fontWeight: 700, color: T.ink }}>{a.doctor}</span>
+                      {a.type === "video" ? <Video size={16} color={T.blue} /> : <MapPin size={16} color={T.jade} />}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.muted, marginBottom: 10 }}>{a.spec}</div>
+                    <div style={{ background: T.canvas, borderRadius: 11, padding: "10px 12px", display: "flex", gap: 14 }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: T.inkSoft }}>
+                        <Calendar size={13} color={T.jade} />{a.date} · {a.time}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+                  <span style={{ fontFamily: T.FONT_MONO, fontSize: 11, color: T.faint, flex: 1 }}>Token {a.token}</span>
+                  <button className="tap" style={{ fontSize: 13, fontWeight: 600, color: T.jade, fontFamily: T.FONT_UI, background: "none", border: "none", cursor: "pointer" }}>Reschedule</button>
+                  <button className="tap" style={{ fontSize: 13, fontWeight: 600, color: T.red, fontFamily: T.FONT_UI, background: "none", border: "none", cursor: "pointer" }}>Cancel</button>
+                </div>
+              </Card>
+            ))}
+          </>
+        )}
+        {tab === "past" && PAST_APPTS.map((a, i) => (
+          <Card key={i} className="fu" style={{ padding: 18, marginBottom: 12, opacity: 0.8 }}>
+            <div style={{ display: "flex", gap: 13, alignItems: "center" }}>
+              <Avatar initials={a.initials} color={a.color} size={44} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: T.ink }}>{a.doctor}</div>
+                <div style={{ fontSize: 12, color: T.muted }}>{a.spec} · {a.date}</div>
+              </div>
+              <Tag color={T.jade} tint={T.jadeTint}>Done</Tag>
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.lineSoft}` }}>
+              <button className="tap" style={{ flex: 1, padding: "9px", borderRadius: 12, background: T.canvas, border: `1px solid ${T.line}`, fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 600, color: T.inkSoft, cursor: "pointer" }}>View summary</button>
+              <button className="tap" style={{ flex: 1, padding: "9px", borderRadius: 12, background: T.jadeTint, fontFamily: T.FONT_UI, fontSize: 13, fontWeight: 600, color: T.jade, cursor: "pointer", border: "none" }}>Book again</button>
+            </div>
+          </Card>
+        ))}
+        <div style={{ height: 16 }} />
+      </div>
+    </div>
+  );
+};
+
+/* ─── SCREEN: HEALTH ─── */
+const HealthScreen = () => {
+  const [tab, setTab] = useState("reports");
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: T.canvas }}>
+      <StatusBar />
+      <div style={{ background: T.surface, padding: "4px 20px 0", flexShrink: 0, borderBottom: `1px solid ${T.line}` }}>
+        <div style={{ fontFamily: T.FONT_D, fontStyle: "italic", fontSize: 24, color: T.ink, marginBottom: 14 }}>My Health</div>
+        <div style={{ display: "flex", gap: 0 }}>
+          {[["reports", "Reports"], ["rx", "Prescriptions"], ["vitals", "Vitals"]].map(([id, label]) => (
+            <button key={id} className="tap" onClick={() => setTab(id)}
+              style={{ padding: "10px 16px", borderBottom: tab === id ? `2px solid ${T.jade}` : "2px solid transparent", fontFamily: T.FONT_UI, fontSize: 13, fontWeight: tab === id ? 700 : 500, color: tab === id ? T.jade : T.muted, background: "none", border: "none", borderBottom: tab === id ? `2px solid ${T.jade}` : "2px solid transparent", cursor: "pointer" }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "18px 18px" }}>
+        {tab === "reports" && REPORTS.map((r, i) => (
+          <Card key={i} className="fu tap" style={{ padding: 16, marginBottom: 12, display: "flex", gap: 13, alignItems: "center" }} style2={{ animationDelay: `${i * 0.07}s` }}>
+            <div style={{ width: 44, height: 44, borderRadius: 13, background: r.flag ? T.amberTint : T.jadeTint, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <FileText size={20} color={r.flag ? T.amber : T.jade} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: T.ink }}>{r.name}</span>
+                {r.flag && <AlertCircle size={14} color={T.amber} />}
+              </div>
+              <div style={{ fontSize: 12, color: T.muted }}>{r.lab} · {r.date} Jun</div>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+              <Tag color={T.jade} tint={T.jadeTint}>Ready</Tag>
+              <Download size={16} color={T.faint} />
+            </div>
+          </Card>
+        ))}
+        {tab === "rx" && RX.map((r, i) => (
+          <Card key={i} className="fu" style={{ padding: 18, marginBottom: 12 }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: r.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Pill size={20} color={r.color} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: T.ink, marginBottom: 2 }}>{r.name}</div>
+                <div style={{ fontFamily: T.FONT_MONO, fontSize: 12, color: r.color, fontWeight: 600 }}>{r.dose}</div>
+                <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>{r.freq}</div>
+              </div>
+            </div>
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${T.lineSoft}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: T.muted }}>Refill by <b style={{ color: T.ink }}>{r.refill}</b></span>
+              <span style={{ fontSize: 11, color: T.faint }}>by {r.by}</span>
+            </div>
+          </Card>
+        ))}
+        {tab === "vitals" && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            {VITALS.map((v, i) => {
+              const Icon = v.icon;
+              return (
+                <Card key={i} className="fu" style={{ padding: 16 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: v.color + "18", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <Icon size={17} color={v.color} />
+                    </div>
+                    <Tag color={T.jade} tint={T.jadeTint} size={10}>{v.note}</Tag>
+                  </div>
+                  <div style={{ fontFamily: T.FONT_MONO, fontSize: 22, fontWeight: 600, color: T.ink, lineHeight: 1 }}>{v.value}<span style={{ fontSize: 11, color: T.faint, fontWeight: 400 }}> {v.unit}</span></div>
+                  <div style={{ fontSize: 11.5, color: T.muted, marginTop: 5 }}>{v.label}</div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+        <div style={{ height: 16 }} />
+      </div>
+    </div>
+  );
+};
+
+/* ─── SCREEN: MESSAGES ─── */
+const MessagesScreen = () => {
+  const [input, setInput] = useState("");
+  const [msgs, setMsgs] = useState(MESSAGES);
+  const bottomRef = useRef();
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs]);
+  const send = () => {
+    if (!input.trim()) return;
+    setMsgs(m => [...m, { from: "me", text: input.trim(), time: "now" }]);
+    setInput("");
+  };
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: T.canvas }}>
+      <StatusBar />
+      <div style={{ background: T.surface, borderBottom: `1px solid ${T.line}`, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "8px 18px 14px" }}>
+          <Avatar initials="CT" color={T.red} size={46} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: T.ink }}>Dr. Cyril Thomas</div>
+            <div style={{ fontSize: 12, color: T.muted }}>Cardiology · Amani Flagship</div>
+          </div>
+          <button className="tap" style={{ width: 38, height: 38, borderRadius: 11, background: T.jadeTint, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <Phone size={17} color={T.jade} />
+          </button>
+          <button className="tap" style={{ width: 38, height: 38, borderRadius: 11, background: T.blueTint, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <Video size={17} color={T.blue} />
+          </button>
+        </div>
+        <div style={{ padding: "0 18px 12px" }}>
+          <div style={{ background: T.canvas, borderRadius: 10, padding: "8px 13px", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <CheckCircle size={13} color={T.jade} />
+            <span style={{ fontSize: 12, color: T.muted }}>Appointment · Sat 28 Jun · 10:30 AM</span>
+          </div>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ textAlign: "center", fontSize: 11, color: T.faint, marginBottom: 4 }}>Today · 10:12 AM</div>
+        {msgs.map((m, i) => (
+          <div key={i} style={{ display: "flex", justifyContent: m.from === "me" ? "flex-end" : "flex-start", gap: 8, alignItems: "flex-end" }}>
+            {m.from === "dr" && <Avatar initials="CT" color={T.red} size={28} />}
+            <div style={{ maxWidth: "75%" }}>
+              <div style={{
+                background: m.from === "me" ? T.jade : T.surface,
+                color: m.from === "me" ? "#fff" : T.ink,
+                borderRadius: m.from === "me" ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
+                padding: "12px 15px", fontSize: 13.5, lineHeight: 1.55,
+                border: m.from === "dr" ? `1px solid ${T.line}` : "none",
+                boxShadow: "0 2px 12px rgba(0,0,0,.06)",
+              }}>{m.text}</div>
+              <div style={{ fontSize: 10.5, color: T.faint, marginTop: 4, textAlign: m.from === "me" ? "right" : "left" }}>{m.time}</div>
+            </div>
+          </div>
+        ))}
+        <div ref={bottomRef} />
+      </div>
+      <div style={{ background: T.surface, borderTop: `1px solid ${T.line}`, padding: "12px 16px 16px", display: "flex", gap: 10, alignItems: "flex-end", flexShrink: 0 }}>
+        <div style={{ flex: 1, background: T.canvas, borderRadius: 22, padding: "11px 16px", display: "flex", alignItems: "center" }}>
+          <input value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => e.key === "Enter" && send()}
+            placeholder="Message Dr. Thomas…"
+            style={{ flex: 1, border: "none", background: "transparent", fontFamily: T.FONT_UI, fontSize: 14, color: T.ink, outline: "none" }} />
+        </div>
+        <button className="tap" onClick={send} style={{ width: 46, height: 46, borderRadius: "50%", background: input.trim() ? T.jade : T.line, border: "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, transition: "background .2s" }}>
+          <Send size={18} color={input.trim() ? "#fff" : T.faint} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/* ─── SCREEN: PROFILE ─── */
+const ProfileScreen = () => {
+  const Row = ({ label, value, mono }) => (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 0", borderBottom: `1px solid ${T.lineSoft}` }}>
+      <span style={{ fontSize: 13, color: T.muted }}>{label}</span>
+      <span style={{ fontSize: 13, fontWeight: 600, color: T.ink, fontFamily: mono ? T.FONT_MONO : T.FONT_UI, textAlign: "right" }}>{value}</span>
+    </div>
+  );
+  const Section2 = ({ title, icon: Icon, color, children }) => (
+    <div style={{ marginBottom: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 18px", marginBottom: 10 }}>
+        <div style={{ width: 28, height: 28, borderRadius: 8, background: color + "18", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Icon size={14} color={color} />
+        </div>
+        <span style={{ fontSize: 12, fontWeight: 700, color: T.inkSoft, textTransform: "uppercase", letterSpacing: ".05em" }}>{title}</span>
+      </div>
+      <Card style={{ margin: "0 18px", padding: "0 16px" }}>{children}</Card>
+    </div>
+  );
+  return (
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: T.canvas }}>
+      <div style={{ background: `linear-gradient(160deg, ${T.forest} 0%, ${T.forestMid} 100%)`, flexShrink: 0 }}>
+        <StatusBar light />
+        <div style={{ padding: "8px 22px 28px", display: "flex", gap: 16, alignItems: "center" }}>
+          <div style={{ width: 66, height: 66, borderRadius: "50%", background: T.amber + "33", border: `2px solid ${T.amber}55`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ fontFamily: T.FONT_D, fontSize: 26, fontWeight: 600, color: T.amber }}>PM</span>
+          </div>
+          <div>
+            <div style={{ fontFamily: T.FONT_D, fontStyle: "italic", fontSize: 22, color: "#fff", marginBottom: 3 }}>{PATIENT.name}</div>
+            <div style={{ fontFamily: T.FONT_MONO, fontSize: 12, color: "rgba(255,255,255,.45)" }}>{PATIENT.uhid}</div>
+            <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+              <Tag color={T.amber} tint={T.amber + "25"}>Blood: {PATIENT.blood}</Tag>
+              <Tag color="rgba(255,255,255,.6)" tint="rgba(255,255,255,.08)">Age {PATIENT.age}</Tag>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", paddingTop: 20 }}>
+        <Section2 title="Personal details" icon={User} color={T.jade}>
+          <Row label="Date of birth" value={PATIENT.dob} />
+          <Row label="Phone" value={PATIENT.phone} mono />
+          <Row label="Location" value={PATIENT.address} />
+        </Section2>
+        <Section2 title="Insurance" icon={Shield} color={T.blue}>
+          <Row label="Provider" value={PATIENT.insurance} />
+          <Row label="Policy no." value={PATIENT.policyNo} mono />
+        </Section2>
+        <Section2 title="Emergency contact" icon={Phone} color={T.red}>
+          <Row label={PATIENT.emergency.rel} value={PATIENT.emergency.name} />
+          <Row label="Phone" value={PATIENT.emergency.phone} mono />
+        </Section2>
+        <Section2 title="Family health vault" icon={Users} color={T.violet || T.amber}>
+          <div className="tap" style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 0", borderBottom: `1px solid ${T.lineSoft}` }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: T.jadeTint, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ fontFamily: T.FONT_UI, fontWeight: 700, fontSize: 13, color: T.jade }}>RM</span>
+            </div>
+            <div style={{ flex: 1 }}><div style={{ fontSize: 13, fontWeight: 600, color: T.ink }}>Rahul Menon</div><div style={{ fontSize: 12, color: T.muted }}>Spouse · AM-204919</div></div>
+            <ChevronRight size={16} color={T.faint} />
+          </div>
+          <button className="tap" style={{ display: "flex", alignItems: "center", gap: 10, padding: "13px 0", width: "100%", background: "none", border: "none", cursor: "pointer" }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: T.lineSoft, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Plus size={17} color={T.jade} />
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 600, color: T.jade }}>Add family member</span>
+          </button>
+        </Section2>
+        <div style={{ padding: "0 18px 30px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {[["Notifications", Bell], ["Documents & Consents", BookOpen], ["Billing & Payments", CreditCard]].map(([label, Icon], i) => (
+            <button key={i} className="tap" style={{ display: "flex", alignItems: "center", gap: 13, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 16, padding: "16px", cursor: "pointer", width: "100%", textAlign: "left" }}>
+              <div style={{ width: 38, height: 38, borderRadius: 11, background: T.canvas, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Icon size={18} color={T.inkSoft} />
+              </div>
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: T.ink, fontFamily: T.FONT_UI }}>{label}</span>
+              <ChevronRight size={16} color={T.faint} />
+            </button>
+          ))}
+          <button className="tap" style={{ padding: "14px", borderRadius: 14, background: T.redTint, border: "none", fontFamily: T.FONT_UI, fontSize: 14, fontWeight: 600, color: T.red, cursor: "pointer", marginTop: 6 }}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ─── BOTTOM NAV ─── */
+const NAV_ITEMS = [
+  { id: "home", label: "Home", icon: Home },
+  { id: "appt", label: "Appointments", icon: Calendar },
+  { id: "health", label: "Health", icon: Activity },
+  { id: "msgs", label: "Messages", icon: MessageCircle },
+  { id: "profile", label: "Profile", icon: User },
+];
+
+/* ─── APP SHELL ─── */
+function App() {
+  const [tab, setTab] = useState("home");
+  const [subView, setSubView] = useState(null);
+
+  const screens = {
+    home: <HomeScreen setTab={setTab} setSubView={setSubView} />,
+    appt: <AppointmentsScreen />,
+    health: <HealthScreen />,
+    msgs: <MessagesScreen />,
+    profile: <ProfileScreen />,
+  };
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0E1A17", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: T.FONT_UI, WebkitFontSmoothing: "antialiased" }}>
+      <style>{gs()}</style>
+      <div style={{ width: "min(100vw, 430px)", height: "min(100dvh, 932px)", background: T.canvas, borderRadius: "clamp(0px, 5vw, 34px)", overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 24px 80px rgba(0,0,0,.35)" }}>
+        <div key={tab} style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+          {screens[tab]}
+        </div>
+        <div style={{ background: T.surface, borderTop: `1px solid ${T.line}`, display: "flex", paddingBottom: "max(12px, env(safe-area-inset-bottom))", flexShrink: 0 }}>
+          {NAV_ITEMS.map(item => {
+            const Icon = item.icon;
+            const on = tab === item.id;
+            return (
+              <button key={item.id} className="tap" onClick={() => setTab(item.id)}
+                style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", padding: "10px 0 0", gap: 4, background: "none", border: "none", cursor: "pointer" }}>
+                <div style={{ width: 46, height: 30, borderRadius: 15, background: on ? T.jadeTint : "transparent", display: "flex", alignItems: "center", justifyContent: "center", transition: "background .18s" }}>
+                  <Icon size={20} color={on ? T.jade : T.faint} strokeWidth={on ? 2.4 : 2} />
+                </div>
+                <span style={{ fontSize: 10.5, fontWeight: on ? 700 : 500, color: on ? T.jade : T.faint }}>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+createRoot(document.getElementById("root")).render(<App />);
+
+  </script>
+</body>
+</html>
